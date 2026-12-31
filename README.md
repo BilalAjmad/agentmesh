@@ -6,7 +6,7 @@ Runs on **Windows, macOS, Linux.**
 
 ## Status
 
-**Progress: 61% complete** (11 of 18 tasks done)
+**Progress: 67% complete** (12 of 18 tasks done)
 
 - [x] T1 Repo scaffold (git, package.json, test runner, .gitignore)
 - [x] T2 Spec final (docs/spec.md + docs/tasks.md)

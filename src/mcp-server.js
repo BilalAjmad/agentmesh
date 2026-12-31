@@ -2,6 +2,7 @@ import { createInterface } from "node:readline";
 import { openMemory, searchItems, listItems, counts, KINDS } from "./memory-core.js";
 import { scan } from "./scanner.js";
 import { defaultDbPath } from "./paths.js";
+import { logRetrieval } from "./telemetry.js";
 
 // Minimal MCP stdio server (JSON-RPC 2.0). shortcut: hand-rolled protocol, no SDK dep;
 // upgrade to @modelcontextprotocol/sdk if streaming/roots support is ever needed.
@@ -70,20 +71,19 @@ export function createHandler(db, { agent = "mcp-client" } = {}) {
 }
 
 export function callTool(db, name, args, agent) {
+  let result;
+  let itemIds = [];
+  const query = args?.query ?? "";
+
   if (name === "memory_search") {
     const rows = searchItems(db, args.query);
     const filtered = args.kind ? rows.filter((r) => r.kind === args.kind) : rows;
-    // Telemetry: every retrieval is logged so claims can be verified later (T12/T13).
-    db.prepare("INSERT INTO retrieval_log (agent, tool, query, item_ids) VALUES (?, ?, ?, ?)").run(
-      agent,
-      name,
-      args.query,
-      JSON.stringify(filtered.slice(0, 20).map((r) => r.id))
-    );
-    return { count: filtered.length, items: filtered.slice(0, 20) };
-  }
-  if (name === "memory_inventory") return counts(db);
-  if (name === "memory_rescan") {
+    const top = filtered.slice(0, 20);
+    itemIds = top.map((r) => r.id);
+    result = { count: filtered.length, items: top };
+  } else if (name === "memory_inventory") {
+    result = counts(db);
+  } else if (name === "memory_rescan") {
     for (const it of scan({})) {
       db.prepare(
         `INSERT INTO items (kind, name, path, meta) VALUES (?, ?, ?, ?)
@@ -91,10 +91,18 @@ export function callTool(db, name, args, agent) {
       ).run(it.kind, it.name, it.path, JSON.stringify(it.meta));
     }
     db.prepare("INSERT INTO audit (event, detail) VALUES ('rescan', '')").run();
-    return counts(db);
+    result = counts(db);
+  } else if (name === "memory_list") {
+    const rows = listItems(db, args.kind);
+    itemIds = rows.slice(0, 200).map((r) => r.id);
+    result = rows;
+  } else {
+    throw new Error(`unknown tool: ${name}`);
   }
-  if (name === "memory_list") return listItems(db, args.kind);
-  throw new Error(`unknown tool: ${name}`);
+
+  // One telemetry row per memory call (T12); T13 cross-checks reports against it.
+  logRetrieval(db, { agent, tool: name, query, itemIds });
+  return result;
 }
 
 // ---- stdio transport ----
