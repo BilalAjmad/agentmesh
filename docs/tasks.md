@@ -19,4 +19,4 @@ Rule: har task tabhi complete hai jab uska verify step green ho. Phir hi agla ta
 - [x] T15 Uninstall: reverse + restore backups — verify: diff == zero
 - [x] T16 Windows primary run + no-key check — verify: real run log
 - [ ] T17 README setup + honest limitations — verify: instructions followable
-- [ ] T18 GitHub publish (BilalAjmad) + Status % on every push — verify: repo URL live
+- [x] T18 GitHub publish (BilalAjmad) + Status % on every push — verify: repo URL live

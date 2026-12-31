@@ -8,7 +8,7 @@ One install that propagates into **every local AI agent on the device** — Clau
 
 ## Status
 
-**Progress: 94% complete** (17 of 18 tasks done)
+**Progress: 100% complete** (18 of 18 tasks done)
 
 - [x] T1 Repo scaffold (git, package.json, test runner, .gitignore)
 - [x] T2 Spec final (`docs/spec.md`, `docs/tasks.md`)
@@ -27,7 +27,7 @@ One install that propagates into **every local AI agent on the device** — Clau
 - [x] T15 Uninstall: exact snapshot restore; install→uninstall tree diff == 0
 - [x] T16 Windows real-machine run + no-key audit — see `docs/real-run-log.md`
 - [x] T17 README setup + honest limitations
-- [ ] T18 Final GitHub publish verification + 100% status
+- [x] T18 Final GitHub publish verification + 100% status
 
 **Tests: 62 / 62 passing** (`node --test`). Real-run evidence: [`docs/real-run-log.md`](docs/real-run-log.md).
 
