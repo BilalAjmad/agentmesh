@@ -89,11 +89,11 @@ test("T5: MCP server completes real stdio handshake and serves tools", async (t)
   assert.equal(payload.count, 1);
   assert.equal(payload.items[0].name, "ui-craft");
 
-  // telemetry: the search must be logged for later claim verification (T12)
+  // telemetry: every memory call is logged for later claim verification (T12)
   const db = openMemory(dbPath);
-  const rows = db.prepare("SELECT tool, query FROM retrieval_log").all();
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].query, "ui-craft");
+  const rows = db.prepare("SELECT tool, query FROM retrieval_log ORDER BY id").all();
+  assert.equal(rows.length, 2, "inventory + search each logged");
+  assert.equal(rows.find((r) => r.tool === "memory_search").query, "ui-craft");
   db.close();
 });
 

@@ -1,5 +1,11 @@
 import { readFileSync } from "node:fs";
 import { REPORT_TOKEN, REPORT_END_TOKEN } from "./report-format.js";
+import { evaluateReport } from "./report-parse.js";
+import { openMemory } from "./memory-core.js";
+import { verifyReport } from "./verify.js";
+
+// Re-exported so existing hook unit tests import from one module.
+export { evaluateReport };
 
 /** Pull the last assistant text block out of a Claude Code transcript JSONL. */
 export function extractLastAssistantText(transcriptPath) {
@@ -31,34 +37,6 @@ export function extractLastAssistantText(transcriptPath) {
   return "";
 }
 
-/**
- * Validate the mandatory report block. Structural checks only — whether the
- * claimed item ids were actually retrieved is T13's cross-check.
- */
-export function evaluateReport(text) {
-  if (!text || !text.includes(REPORT_TOKEN)) {
-    return {
-      ok: false,
-      reason: `Missing mandatory ${REPORT_TOKEN} block. End the response with the report format from the AgentMesh rules.`,
-    };
-  }
-  const start = text.lastIndexOf(REPORT_TOKEN);
-  const end = text.indexOf(REPORT_END_TOKEN, start);
-  if (end === -1) {
-    return { ok: false, reason: `Report has ${REPORT_TOKEN} but no ${REPORT_END_TOKEN} terminator.` };
-  }
-  const block = text.slice(start, end + REPORT_END_TOKEN.length);
-  const calls = block.match(/retrieval_calls:\s*(\d+)/);
-  if (!calls) {
-    return { ok: false, reason: "Report field 'retrieval_calls' must be a non-negative integer." };
-  }
-  const claimsOk = /claims:\s*NONE/i.test(block) || /-\s*claim:/.test(block);
-  if (!claimsOk) {
-    return { ok: false, reason: "Report needs 'claims: NONE' or at least one '- claim: ...' line." };
-  }
-  return { ok: true, retrievalCalls: Number(calls[1]), block };
-}
-
 function readStdin() {
   return new Promise((resolve) => {
     let data = "";
@@ -68,9 +46,19 @@ function readStdin() {
   });
 }
 
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--db") out.db = argv[++i];
+    else if (argv[i] === "--agent") out.agent = argv[++i];
+  }
+  return out;
+}
+
 // Claude Code Stop hook entry. Exit 0 = allow stop; exit 2 = block + stderr
-// is fed back to the model so it can append the report and stop again.
+// is fed back to the model so it can fix the report and stop again.
 if (process.argv[1] && process.argv[1].endsWith("hook-stop.js")) {
+  const args = parseArgs(process.argv.slice(2));
   const raw = await readStdin();
   let payload = {};
   try {
@@ -88,12 +76,36 @@ if (process.argv[1] && process.argv[1].endsWith("hook-stop.js")) {
       ? payload.last_assistant_message
       : "";
 
-  const verdict = evaluateReport(text);
+  let verdict = evaluateReport(text);
+
+  // T13: when wired to the memory DB, cross-check cited ids against the
+  // retrieval log. Without a DB path the hook is structural-only (T11 mode).
+  const dbPath = args.db ?? process.env.AGENTMESH_DB;
+  if (verdict.ok && dbPath) {
+    let db;
+    try {
+      db = openMemory(dbPath);
+      const verification = verifyReport(db, {
+        agent: args.agent ?? "claude-code",
+        text,
+      });
+      if (!verification.ok) {
+        verdict = { ok: false, reason: verification.violations.join(" ") };
+      }
+    } catch (err) {
+      // A broken memory DB must not silently pass, but also must not brick
+      // every stop: fail open with a visible stderr warning.
+      process.stderr.write(`AgentMesh hook warning: memory check unavailable: ${err.message}\n`);
+    } finally {
+      db?.close();
+    }
+  }
+
   if (verdict.ok) process.exit(0);
 
   process.stderr.write(
     `AgentMesh Stop Hook: ${verdict.reason}\n` +
-      `Append the exact ${REPORT_TOKEN} ... ${REPORT_END_TOKEN} block as the final content, then finish.\n`
+      `Fix the ${REPORT_TOKEN} ... ${REPORT_END_TOKEN} block (only cite item ids memory tools actually returned this turn), then finish.\n`
   );
   process.exit(2);
 }

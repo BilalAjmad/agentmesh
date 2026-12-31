@@ -1,12 +1,13 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { loadManifest, saveManifest, snapshotFile } from "./installer.js";
+import { defaultDbPath } from "./paths.js";
 
 const HOOK_MARKER = "hook-stop.js";
 
-export function hookCommandString(hookScriptPath) {
-  // Quote both halves: Windows paths contain spaces ("AFZAAL KHAN").
-  return `"${process.execPath}" "${hookScriptPath}"`;
+export function hookCommandString(hookScriptPath, { dbPath = defaultDbPath(), agent = "claude-code" } = {}) {
+  // Quote both paths: Windows user dir contains spaces ("AFZAAL KHAN").
+  return `"${process.execPath}" "${hookScriptPath}" --db "${dbPath}" --agent ${agent}`;
 }
 
 /**
