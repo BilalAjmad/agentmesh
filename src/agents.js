@@ -62,6 +62,22 @@ export function detectInstalled(home = homedir()) {
   }));
 }
 
+/** Does this agent's own config actually contain the agentmesh server entry? */
+export function isWired(agent, home = homedir()) {
+  const p = join(home, agent.mcpConfig.file);
+  if (!existsSync(p)) return false;
+  if (agent.mcpConfig.shape === "codex-toml") {
+    return readFileSync(p, "utf8").includes("[mcp_servers.agentmesh]");
+  }
+  try {
+    const j = JSON.parse(readFileSync(p, "utf8"));
+    if (agent.mcpConfig.shape === "opencode") return Boolean(j.mcp?.servers?.agentmesh);
+    return Boolean(j.mcpServers?.agentmesh);
+  } catch {
+    return false; // corrupt config: cannot claim wired
+  }
+}
+
 // Build the MCP server entry in each agent's own config shape.
 export function mcpEntry(shape, serverCmd) {
   const stdioEntry = { command: serverCmd[0], args: serverCmd.slice(1) };

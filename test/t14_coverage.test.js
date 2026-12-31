@@ -91,4 +91,8 @@ test("T14: CLI `status` prints coverage + memory counts after install", (t) => {
   assert.match(run.stdout, /Agent coverage/);
   assert.match(run.stdout, /Memory counts/);
   assert.match(run.stdout, /agent_config=/);
+  // regression: status must inspect real wiring, not just agent presence
+  assert.match(run.stdout, /claude-code \| HOOK \(output-verifiable\) \| memory wired/);
+  assert.match(run.stdout, /opencode \| RULES \(instruction-only\) \| memory wired/);
+  assert.match(run.stdout, /cursor \| RULES \(instruction-only\) \| memory wired/);
 });

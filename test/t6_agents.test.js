@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { detectInstalled, mcpEntry, mergeMcpConfig, mergeCodexToml, serverCommand, ADAPTERS } from "../src/agents.js";
+import { detectInstalled, mcpEntry, mergeMcpConfig, mergeCodexToml, serverCommand, isWired, ADAPTERS } from "../src/agents.js";
 
 function home() {
   return mkdtempSync(join(tmpdir(), "agentmesh-ag-"));
@@ -101,6 +101,36 @@ test("T6: corrupt config is backed up, not overwritten (N-3)", (t) => {
   assert.ok(existsSync(cfg + ".agentmesh-backup"), "backup created");
   assert.equal(readFileSync(cfg + ".agentmesh-backup", "utf8"), "{not json!!");
   assert.equal(JSON.parse(readFileSync(cfg, "utf8")).mcpServers.agentmesh.command, "node");
+});
+
+test("T6: isWired inspects the real config entry per shape", (t) => {
+  const h = home();
+  t.after(() => rmSync(h, { recursive: true, force: true }));
+  const claude = ADAPTERS.find((a) => a.name === "claude-code");
+  const codex = ADAPTERS.find((a) => a.name === "codex");
+  const opencode = ADAPTERS.find((a) => a.name === "opencode");
+
+  assert.equal(isWired(claude, h), false, "missing config = not wired");
+
+  const ccPath = join(h, ".claude.json");
+  writeFileSync(ccPath, JSON.stringify({ mcpServers: { other: {} } }));
+  assert.equal(isWired(claude, h), false, "agentmesh absent = not wired");
+  mergeMcpConfig(ccPath, "mcp-servers", ["node", "s.js"]);
+  assert.equal(isWired(claude, h), true);
+
+  mkdirSync(join(h, ".codex"), { recursive: true });
+  const tomPath = join(h, ".codex/config.toml");
+  writeFileSync(tomPath, "[mcp_servers.x]\n");
+  assert.equal(isWired(codex, h), false);
+  mergeCodexToml(tomPath, ["node", "s.js"]);
+  assert.equal(isWired(codex, h), true);
+
+  mkdirSync(join(h, ".config/opencode"), { recursive: true });
+  const ocPath = join(h, ".config/opencode/opencode.json");
+  writeFileSync(ocPath, JSON.stringify({ mcp: { servers: {} } }));
+  assert.equal(isWired(opencode, h), false);
+  mergeMcpConfig(ocPath, "opencode", ["node", "s.js"]);
+  assert.equal(isWired(opencode, h), true);
 });
 
 test("T6: serverCommand uses current node binary", () => {

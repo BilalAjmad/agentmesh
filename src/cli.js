@@ -5,7 +5,7 @@ import { runSetup, formatSetupReport } from "./setup.js";
 import { openMemory, counts } from "./memory-core.js";
 import { seedMemory } from "./seed.js";
 import { createWatcher } from "./watcher.js";
-import { detectInstalled } from "./agents.js";
+import { detectInstalled, isWired } from "./agents.js";
 import { coverageTable } from "./installer.js";
 import { dbPathForHome } from "./paths.js";
 
@@ -42,7 +42,7 @@ function resolve(opts) {
 function status(home, dbPath) {
   const agents = detectInstalled(home).map((a) => ({
     agent: a.name,
-    status: a.present ? "detected" : "absent",
+    status: !a.present ? "absent" : isWired(a, home) ? "mcp-injected" : "detected-unwired",
     enforcement: a.enforcement,
   }));
   console.log("Agent coverage:");

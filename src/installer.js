@@ -79,7 +79,16 @@ export function coverageTable(results) {
   const rows = results.map((r) => {
     const depth =
       r.status === "absent" ? "not installed" : r.enforcement === "hook" ? "HOOK (output-verifiable)" : "RULES (instruction-only)";
-    const wired = r.status === "mcp-injected" ? "memory wired" : r.status === "rules-only" ? "TOML pending" : "—";
+    const wired =
+      r.status === "mcp-injected"
+        ? "memory wired"
+        : r.status === "rules-only"
+          ? "TOML pending"
+          : r.status === "detected-unwired"
+            ? "NOT wired (run install)"
+            : r.status === "skipped"
+              ? "skipped"
+              : "—";
     return `| ${r.agent} | ${depth} | ${wired} |`;
   });
   return ["| Agent | Enforcement depth | Memory access |", "|---|---|---|", ...rows].join("\n");
