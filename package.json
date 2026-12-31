@@ -1,0 +1,16 @@
+{
+  "name": "agentmesh",
+  "version": "0.0.1",
+  "description": "One install that propagates into every local AI agent, builds one device-wide memory, auto-indexes new installs, and forces an honest machine-verified usage report.",
+  "type": "module",
+  "bin": {
+    "agentmesh": "src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

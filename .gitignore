@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+credentials*
+tokens*
+*.log
+dist/
+.DS_Store
