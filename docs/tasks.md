@@ -10,7 +10,7 @@ Rule: har task tabhi complete hai jab uska verify step green ho. Phir hi agla ta
 - [x] T6 Agent registry: config paths + adapter templates — verify: template snapshot tests
 - [x] T7 Installer: detect → backup → inject → idempotent — verify: 2x run = no dupes
 - [x] T8 Seed: post-install scan fills memory — verify: scan count == DB rows
-- [ ] T9 Watcher: config dirs → auto-add — verify: new MCP install produces DB row
+- [x] T9 Watcher: config dirs → auto-add — verify: new MCP install produces DB row
 - [ ] T10 Rules injection: USAGE REPORT instruction per agent — verify: rendered config contains text
 - [ ] T11 Stop hook (Claude Code): missing footer → retry/block — verify: negative test blocks
 - [ ] T12 Telemetry: retrieval event log — verify: one event row per memory call
