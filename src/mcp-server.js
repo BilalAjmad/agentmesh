@@ -1,0 +1,122 @@
+import { createInterface } from "node:readline";
+import { openMemory, searchItems, listItems, counts, KINDS } from "./memory-core.js";
+import { scan } from "./scanner.js";
+
+// Minimal MCP stdio server (JSON-RPC 2.0). shortcut: hand-rolled protocol, no SDK dep;
+// upgrade to @modelcontextprotocol/sdk if streaming/roots support is ever needed.
+
+const TOOLS = [
+  {
+    name: "memory_search",
+    description:
+      "Search the local unified memory of this device's AI assets (skills, repos, MCP configs, tools, agent configs). Returns matching items with paths.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Free-text query (name, path or meta)" },
+        kind: { type: "string", enum: [...KINDS], description: "Optional filter by category" },
+      },
+      required: ["query"],
+    },
+  },
+  {
+    name: "memory_inventory",
+    description: "Count of every indexed category on this device (what agentmesh has scanned).",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "memory_rescan",
+    description: "Re-run the device scan and update the index. Returns new counts.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "memory_list",
+    description: "List items of one category (kind), or all if omitted.",
+    inputSchema: {
+      type: "object",
+      properties: { kind: { type: "string", enum: [...KINDS] } },
+    },
+  },
+];
+
+export function createHandler(db, { agent = "mcp-client" } = {}) {
+  return function handle(msg) {
+    const { id, method, params } = msg;
+    if (method === "initialize") {
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          protocolVersion: params?.protocolVersion ?? "2025-06-18",
+          capabilities: { tools: {} },
+          serverInfo: { name: "agentmesh-memory", version: "0.0.1" },
+        },
+      };
+    }
+    if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
+    if (method === "notifications/initialized" || method === "notifications/cancelled") return null;
+    if (method === "tools/call") {
+      try {
+        const result = callTool(db, params.name, params.arguments ?? {}, agent);
+        return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] } };
+      } catch (err) {
+        return { jsonrpc: "2.0", id, error: { code: -32603, message: String(err.message ?? err) } };
+      }
+    }
+    if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
+    return { jsonrpc: "2.0", id, error: { code: -32601, message: `method not found: ${method}` } };
+  };
+}
+
+export function callTool(db, name, args, agent) {
+  if (name === "memory_search") {
+    const rows = searchItems(db, args.query);
+    const filtered = args.kind ? rows.filter((r) => r.kind === args.kind) : rows;
+    // Telemetry: every retrieval is logged so claims can be verified later (T12/T13).
+    db.prepare("INSERT INTO retrieval_log (agent, tool, query, item_ids) VALUES (?, ?, ?, ?)").run(
+      agent,
+      name,
+      args.query,
+      JSON.stringify(filtered.slice(0, 20).map((r) => r.id))
+    );
+    return { count: filtered.length, items: filtered.slice(0, 20) };
+  }
+  if (name === "memory_inventory") return counts(db);
+  if (name === "memory_rescan") {
+    for (const it of scan({})) {
+      db.prepare(
+        `INSERT INTO items (kind, name, path, meta) VALUES (?, ?, ?, ?)
+         ON CONFLICT (kind, path) DO UPDATE SET last_seen = datetime('now')`
+      ).run(it.kind, it.name, it.path, JSON.stringify(it.meta));
+    }
+    db.prepare("INSERT INTO audit (event, detail) VALUES ('rescan', '')").run();
+    return counts(db);
+  }
+  if (name === "memory_list") return listItems(db, args.kind);
+  throw new Error(`unknown tool: ${name}`);
+}
+
+// ---- stdio transport ----
+
+export function serve(dbPath, agent) {
+  const db = openMemory(dbPath);
+  const handle = createHandler(db, { agent });
+  const rl = createInterface({ input: process.stdin });
+  rl.on("line", (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let msg;
+    try {
+      msg = JSON.parse(trimmed);
+    } catch {
+      return;
+    }
+    const res = handle(msg);
+    if (res) process.stdout.write(JSON.stringify(res) + "\n");
+  });
+  return db;
+}
+
+if (process.argv[1] && process.argv[1].endsWith("mcp-server.js")) {
+  serve(process.argv[2] ?? `${process.env.APPDATA ?? process.env.HOME}/agentmesh/memory.db`, "opencode");
+}
