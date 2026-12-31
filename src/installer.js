@@ -6,7 +6,7 @@ import { detectInstalled, mergeMcpConfig, serverCommand } from "./agents.js";
 const MANIFEST = "install-manifest.json";
 
 /** Snapshot a file's pre-install content so uninstall can restore it exactly. */
-function snapshot(home, rel, manifest) {
+export function snapshotFile(home, rel, manifest) {
   const p = join(home, rel);
   const rec = manifest.files[rel];
   if (rec) return; // already snapshotted on first install
@@ -41,7 +41,7 @@ export function install({ home = homedir(), serverJs } = {}) {
       continue;
     }
     const cfgRel = agent.mcpConfig.file;
-    snapshot(home, cfgRel, manifest);
+    snapshotFile(home, cfgRel, manifest);
 
     if (agent.mcpConfig.shape === "codex-toml") {
       // shortcut: TOML config not written (no TOML dep, Codex MCP still readable by scanner);
