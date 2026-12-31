@@ -105,8 +105,9 @@ export function mergeMcpConfig(configPath, shape, serverCmd) {
   return { written: true, backup: existsSync(configPath + ".agentmesh-backup") };
 }
 
-export function serverCommand(serverJsPath, agentName) {
+export function serverCommand(serverJsPath, agentName, dbPath) {
   const cmd = [process.execPath, serverJsPath];
+  if (dbPath) cmd.push("--db", dbPath);
   if (agentName) cmd.push("--agent", agentName);
   return cmd;
 }

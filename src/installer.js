@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { detectInstalled, mergeMcpConfig, serverCommand } from "./agents.js";
+import { dbPathForHome } from "./paths.js";
 
 const MANIFEST = "install-manifest.json";
 
@@ -32,6 +33,7 @@ export function saveManifest(home, manifest) {
  */
 export function install({ home = homedir(), serverJs } = {}) {
   const serverPath = serverJs ?? join(import.meta.dirname, "mcp-server.js");
+  const dbPath = dbPathForHome(home);
   const manifest = loadManifest(home);
   const results = [];
 
@@ -40,8 +42,8 @@ export function install({ home = homedir(), serverJs } = {}) {
       results.push({ agent: agent.name, status: "absent", enforcement: agent.enforcement });
       continue;
     }
-    // Each agent's server entry carries its own --agent id for retrieval telemetry.
-    const cmd = serverCommand(serverPath, agent.name);
+    // Each agent's server entry carries its own --agent id and the shared DB path.
+    const cmd = serverCommand(serverPath, agent.name, dbPath);
     const cfgRel = agent.mcpConfig.file;
     snapshotFile(home, cfgRel, manifest);
 

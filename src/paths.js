@@ -5,5 +5,9 @@ import { homedir } from "node:os";
 export const AGENTMESH_HOME = join(homedir(), ".agentmesh");
 
 export function defaultDbPath() {
-  return process.env.AGENTMESH_DB ?? join(AGENTMESH_HOME, "memory.db");
+  return process.env.AGENTMESH_DB ?? dbPathForHome(homedir());
+}
+
+export function dbPathForHome(home) {
+  return join(home, ".agentmesh", "memory.db");
 }

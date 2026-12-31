@@ -15,7 +15,7 @@ export function hookCommandString(hookScriptPath, { dbPath = defaultDbPath(), ag
  * Preserves every existing setting/hook; idempotent by command marker.
  * The pre-install settings.json is snapshotted in the manifest (N-3).
  */
-export function registerStopHook({ home, hookScriptPath }) {
+export function registerStopHook({ home, hookScriptPath, dbPath, agent }) {
   const rel = ".claude/settings.json";
   const p = join(home, rel);
   const manifest = loadManifest(home);
@@ -34,6 +34,7 @@ export function registerStopHook({ home, hookScriptPath }) {
   settings.hooks ??= {};
   settings.hooks.Stop ??= [];
 
+  const command = hookCommandString(hookScriptPath, { dbPath, agent });
   let group = settings.hooks.Stop.find((g) => JSON.stringify(g).includes(HOOK_MARKER));
   if (!group) {
     group = { hooks: [] };
@@ -41,11 +42,11 @@ export function registerStopHook({ home, hookScriptPath }) {
   }
   group.hooks ??= [];
   if (!group.hooks.some((h) => typeof h.command === "string" && h.command.includes(HOOK_MARKER))) {
-    group.hooks.push({ type: "command", command: hookCommandString(hookScriptPath) });
+    group.hooks.push({ type: "command", command });
   }
 
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, JSON.stringify(settings, null, 2) + "\n");
   saveManifest(home, manifest);
-  return { file: rel, command: hookCommandString(hookScriptPath) };
+  return { file: rel, command };
 }
