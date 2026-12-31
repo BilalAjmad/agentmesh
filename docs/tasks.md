@@ -16,7 +16,7 @@ Rule: har task tabhi complete hai jab uska verify step green ho. Phir hi agla ta
 - [x] T12 Telemetry: retrieval event log — verify: one event row per memory call
 - [x] T13 Cross-check: claim vs log mismatch → block + audit — verify: lying-report test fails
 - [x] T14 Coverage report: per-agent enforcement table — verify: table printed at install end
-- [ ] T15 Uninstall: reverse + restore backups — verify: diff == zero
+- [x] T15 Uninstall: reverse + restore backups — verify: diff == zero
 - [ ] T16 Windows primary run + no-key check — verify: real run log
 - [ ] T17 README setup + honest limitations — verify: instructions followable
 - [ ] T18 GitHub publish (BilalAjmad) + Status % on every push — verify: repo URL live

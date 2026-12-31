@@ -16,7 +16,7 @@ Usage:
   agentmesh seed    [--home DIR] [--db FILE]  Re-run the device scan into memory
   agentmesh status  [--home DIR] [--db FILE]  Show coverage table and memory counts
   agentmesh watch   [--home DIR] [--db FILE]  Watch config/skill dirs and auto-index changes
-  agentmesh uninstall [--home DIR]            Restore every backed-up file and remove agentmesh wiring
+  agentmesh uninstall [--home DIR] [--purge-data]  Restore backups, remove wiring (--purge-data deletes memory DB)
   agentmesh --help | --version
 
 All commands default to the real home directory and ~/.agentmesh/memory.db.
@@ -28,6 +28,7 @@ function parseArgs(argv) {
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--home") opts.home = rest[++i];
     else if (rest[i] === "--db") opts.db = rest[++i];
+    else if (rest[i] === "--purge-data") opts.purgeData = true;
   }
   return { command, opts };
 }
@@ -123,7 +124,7 @@ async function main() {
 
   if (command === "uninstall") {
     const { uninstall } = await import("./uninstall.js");
-    const result = uninstall({ home });
+    const result = uninstall({ home, purgeData: opts.purgeData === true });
     console.log("Uninstall complete. Restored files:");
     for (const f of result.restored) console.log(`  - ${f}`);
     if (result.removed.length) console.log("Removed:", result.removed.join(", "));

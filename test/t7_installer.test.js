@@ -32,10 +32,10 @@ test("T7: install detects, injects, and reports per agent", (t) => {
   const cc = JSON.parse(readFileSync(join(h, ".claude.json"), "utf8"));
   assert.ok(cc.mcpServers.agentmesh, "agentmesh injected");
   assert.ok(cc.mcpServers.pw, "user server preserved");
-  // opencode nested mcp preserved
+  // opencode nested mcp preserved (V2 mcp.servers + any direct entries)
   const oc = JSON.parse(readFileSync(join(h, ".config/opencode/opencode.json"), "utf8"));
-  assert.ok(oc.mcp.existing, "opencode existing mcp preserved");
-  assert.ok(oc.mcp.agentmesh, "opencode agentmesh injected");
+  assert.ok(oc.mcp.existing, "opencode existing mcp key preserved");
+  assert.ok(oc.mcp.servers.agentmesh, "opencode agentmesh injected under mcp.servers");
 });
 
 test("T7: idempotent — 2nd install run produces identical configs (verify step)", (t) => {

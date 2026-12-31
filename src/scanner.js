@@ -61,7 +61,9 @@ export function scanMcpConfigs(home = homedir()) {
     let servers = [];
     try {
       const json = JSON.parse(readFileSync(p, "utf8"));
-      const pool = json.mcpServers ?? json.servers ?? {};
+      // Shapes seen in the wild: top-level mcpServers (Claude/Cursor/Gemini),
+      // top-level servers, or OpenCode V2's mcp.servers.
+      const pool = json.mcpServers ?? json.servers ?? json.mcp?.servers ?? {};
       servers = Object.keys(pool);
     } catch {
       servers = [];
