@@ -68,7 +68,8 @@ export function mcpEntry(shape, serverCmd) {
     case "claude-desktop":
       return { mcpServers: { agentmesh: entry } };
     case "opencode":
-      return { mcp: { agentmesh: { type: "local", command: serverCmd[0], enabled: true } } };
+      // OpenCode local MCP config takes the full command as an array.
+      return { mcp: { agentmesh: { type: "local", command: serverCmd, enabled: true } } };
     case "gemini":
       return { mcpServers: { agentmesh: entry } };
     case "flat":
@@ -104,6 +105,8 @@ export function mergeMcpConfig(configPath, shape, serverCmd) {
   return { written: true, backup: existsSync(configPath + ".agentmesh-backup") };
 }
 
-export function serverCommand(serverJsPath) {
-  return [process.execPath, serverJsPath];
+export function serverCommand(serverJsPath, agentName) {
+  const cmd = [process.execPath, serverJsPath];
+  if (agentName) cmd.push("--agent", agentName);
+  return cmd;
 }

@@ -12,7 +12,7 @@ Rule: har task tabhi complete hai jab uska verify step green ho. Phir hi agla ta
 - [x] T8 Seed: post-install scan fills memory — verify: scan count == DB rows
 - [x] T9 Watcher: config dirs → auto-add — verify: new MCP install produces DB row
 - [x] T10 Rules injection: USAGE REPORT instruction per agent — verify: rendered config contains text
-- [ ] T11 Stop hook (Claude Code): missing footer → retry/block — verify: negative test blocks
+- [x] T11 Stop hook (Claude Code): missing footer → retry/block — verify: negative test blocks
 - [ ] T12 Telemetry: retrieval event log — verify: one event row per memory call
 - [ ] T13 Cross-check: claim vs log mismatch → block + audit — verify: lying-report test fails
 - [ ] T14 Coverage report: per-agent enforcement table — verify: table printed at install end

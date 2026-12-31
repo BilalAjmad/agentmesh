@@ -31,7 +31,7 @@ export function saveManifest(home, manifest) {
  * Idempotent: second run must produce identical configs (no dupes).
  */
 export function install({ home = homedir(), serverJs } = {}) {
-  const cmd = serverCommand(serverJs ?? join(import.meta.dirname, "mcp-server.js"));
+  const serverPath = serverJs ?? join(import.meta.dirname, "mcp-server.js");
   const manifest = loadManifest(home);
   const results = [];
 
@@ -40,6 +40,8 @@ export function install({ home = homedir(), serverJs } = {}) {
       results.push({ agent: agent.name, status: "absent", enforcement: agent.enforcement });
       continue;
     }
+    // Each agent's server entry carries its own --agent id for retrieval telemetry.
+    const cmd = serverCommand(serverPath, agent.name);
     const cfgRel = agent.mcpConfig.file;
     snapshotFile(home, cfgRel, manifest);
 

@@ -1,6 +1,7 @@
 import { createInterface } from "node:readline";
 import { openMemory, searchItems, listItems, counts, KINDS } from "./memory-core.js";
 import { scan } from "./scanner.js";
+import { defaultDbPath } from "./paths.js";
 
 // Minimal MCP stdio server (JSON-RPC 2.0). shortcut: hand-rolled protocol, no SDK dep;
 // upgrade to @modelcontextprotocol/sdk if streaming/roots support is ever needed.
@@ -118,5 +119,14 @@ export function serve(dbPath, agent) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith("mcp-server.js")) {
-  serve(process.argv[2] ?? `${process.env.APPDATA ?? process.env.HOME}/agentmesh/memory.db`, "opencode");
+  // Supports: node mcp-server.js [dbPath] [--db p] [--agent name]
+  const argv = process.argv.slice(2);
+  let dbPath;
+  let agent;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--db") dbPath = argv[++i];
+    else if (argv[i] === "--agent") agent = argv[++i];
+    else if (!argv[i].startsWith("--") && !dbPath) dbPath = argv[i];
+  }
+  serve(dbPath ?? defaultDbPath(), agent ?? "unknown-agent");
 }
