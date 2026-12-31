@@ -1,0 +1,77 @@
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { detectInstalled, mergeMcpConfig, serverCommand } from "./agents.js";
+
+const MANIFEST = "install-manifest.json";
+
+/** Snapshot a file's pre-install content so uninstall can restore it exactly. */
+function snapshot(home, rel, manifest) {
+  const p = join(home, rel);
+  const rec = manifest.files[rel];
+  if (rec) return; // already snapshotted on first install
+  manifest.files[rel] = existsSync(p) ? { existed: true, content: readFileSync(p, "utf8") } : { existed: false };
+}
+
+export function loadManifest(home) {
+  const p = join(home, ".agentmesh", MANIFEST);
+  if (!existsSync(p)) return { version: 1, files: {}, agents: [] };
+  return JSON.parse(readFileSync(p, "utf8"));
+}
+
+export function saveManifest(home, manifest) {
+  const dir = join(home, ".agentmesh");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
+}
+
+/**
+ * Install agentmesh into every detected agent:
+ *   detect → snapshot/backup → inject MCP entry → record enforcement.
+ * Idempotent: second run must produce identical configs (no dupes).
+ */
+export function install({ home = homedir(), serverJs } = {}) {
+  const cmd = serverCommand(serverJs ?? join(import.meta.dirname, "mcp-server.js"));
+  const manifest = loadManifest(home);
+  const results = [];
+
+  for (const agent of detectInstalled(home)) {
+    if (!agent.present) {
+      results.push({ agent: agent.name, status: "absent", enforcement: agent.enforcement });
+      continue;
+    }
+    const cfgRel = agent.mcpConfig.file;
+    snapshot(home, cfgRel, manifest);
+
+    if (agent.mcpConfig.shape === "codex-toml") {
+      // shortcut: TOML config not written (no TOML dep, Codex MCP still readable by scanner);
+      // upgrade when codex-toml writer lands
+      results.push({ agent: agent.name, status: "rules-only", enforcement: agent.enforcement, config: cfgRel });
+      continue;
+    }
+
+    const res = mergeMcpConfig(join(home, cfgRel), agent.mcpConfig.shape, cmd);
+    results.push({
+      agent: agent.name,
+      status: res.written ? "mcp-injected" : "skipped",
+      enforcement: agent.enforcement,
+      config: cfgRel,
+    });
+  }
+
+  manifest.agents = results;
+  manifest.installedAt = new Date().toISOString();
+  saveManifest(home, manifest);
+  return results;
+}
+
+/** Honest coverage table (FR-10): what each agent actually got. */
+export function coverageTable(results) {
+  const rows = results.map((r) => {
+    const depth =
+      r.status === "absent" ? "not installed" : r.enforcement === "hook" ? "HOOK (output-verifiable)" : "RULES (instruction-only)";
+    const wired = r.status === "mcp-injected" ? "memory wired" : r.status === "rules-only" ? "TOML pending" : "—";
+    return `| ${r.agent} | ${depth} | ${wired} |`;
+  });
+  return ["| Agent | Enforcement depth | Memory access |", "|---|---|---|", ...rows].join("\n");
+}
