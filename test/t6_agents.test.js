@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { detectInstalled, mcpEntry, mergeMcpConfig, serverCommand, ADAPTERS } from "../src/agents.js";
+import { detectInstalled, mcpEntry, mergeMcpConfig, mergeCodexToml, serverCommand, ADAPTERS } from "../src/agents.js";
 
 function home() {
   return mkdtempSync(join(tmpdir(), "agentmesh-ag-"));
@@ -105,4 +105,24 @@ test("T6: corrupt config is backed up, not overwritten (N-3)", (t) => {
 
 test("T6: serverCommand uses current node binary", () => {
   assert.equal(serverCommand("/x/mcp-server.js")[0], process.execPath);
+});
+
+test("T6: mergeCodexToml escapes Windows paths and refuses an unmanaged duplicate", (t) => {
+  const h = home();
+  t.after(() => rmSync(h, { recursive: true, force: true }));
+  const cfg = join(h, "config.toml");
+  mergeCodexToml(cfg, ["C:\\Program Files\\nodejs\\node.exe", "C:\\agentmesh\\s.js", "--agent", "codex"]);
+  const text = readFileSync(cfg, "utf8");
+  assert.match(text, /command = "C:\\\\Program Files\\\\nodejs\\\\node\.exe"/, "backslashes escaped for TOML");
+  assert.match(text, /\[mcp_servers\.agentmesh\]/);
+  // second call replaces the managed block, never duplicates
+  mergeCodexToml(cfg, ["node", "s.js"]);
+  assert.equal((readFileSync(cfg, "utf8").match(/\[mcp_servers\.agentmesh\]/g) ?? []).length, 1);
+  // an unmanaged pre-existing table is left alone
+  const cfg2 = join(h, "config2.toml");
+  writeFileSync(cfg2, "[mcp_servers.agentmesh]\ncommand = 'custom'\n");
+  const res = mergeCodexToml(cfg2, ["node", "s.js"]);
+  assert.equal(res.written, false);
+  assert.equal(res.reason, "unmanaged-entry-exists");
+  assert.match(readFileSync(cfg2, "utf8"), /custom/);
 });

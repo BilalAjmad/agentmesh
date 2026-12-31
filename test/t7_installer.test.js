@@ -67,6 +67,28 @@ test("T7: pre-install configs are snapshotted into manifest (N-3 backup)", (t) =
   assert.equal(readFileSync(join(h, ".claude/CLAUDE.md"), "utf8"), "# claude rules");
 });
 
+test("T7: codex TOML gets a managed mcp_servers block, idempotent and non-destructive", (t) => {
+  const h = home();
+  mkdirSync(join(h, ".codex"), { recursive: true });
+  const tomlPath = join(h, ".codex/config.toml");
+  writeFileSync(tomlPath, '[mcp_servers.existing]\ncommand = "x"\n');
+  t.after(() => rmSync(h, { recursive: true, force: true }));
+
+  const res = install({ home: h, serverJs: "C:/agentmesh/src/mcp-server.js" });
+  const codex = res.find((r) => r.agent === "codex");
+  assert.equal(codex.status, "mcp-injected");
+
+  const first = readFileSync(tomlPath, "utf8");
+  assert.match(first, /\[mcp_servers\.agentmesh\]/);
+  assert.match(first, /--agent/);
+  assert.match(first, /\[mcp_servers\.existing\]/, "existing codex server preserved");
+
+  install({ home: h, serverJs: "C:/agentmesh/src/mcp-server.js" });
+  const second = readFileSync(tomlPath, "utf8");
+  assert.equal(first, second, "second run leaves TOML byte-identical");
+  assert.equal((second.match(/\[mcp_servers\.agentmesh\]/g) ?? []).length, 1);
+});
+
 test("T7: coverage table reports honest enforcement depth (FR-10)", (t) => {
   const h = home();
   t.after(() => rmSync(h, { recursive: true, force: true }));

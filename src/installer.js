@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { detectInstalled, mergeMcpConfig, serverCommand } from "./agents.js";
+import { detectInstalled, mergeMcpConfig, mergeCodexToml, serverCommand } from "./agents.js";
 import { dbPathForHome } from "./paths.js";
 
 const MANIFEST = "install-manifest.json";
@@ -48,9 +48,14 @@ export function install({ home = homedir(), serverJs } = {}) {
     snapshotFile(home, cfgRel, manifest);
 
     if (agent.mcpConfig.shape === "codex-toml") {
-      // shortcut: TOML config not written (no TOML dep, Codex MCP still readable by scanner);
-      // upgrade when codex-toml writer lands
-      results.push({ agent: agent.name, status: "rules-only", enforcement: agent.enforcement, config: cfgRel });
+      const res = mergeCodexToml(join(home, cfgRel), cmd);
+      results.push({
+        agent: agent.name,
+        status: res.written ? "mcp-injected" : "skipped",
+        enforcement: agent.enforcement,
+        config: cfgRel,
+        note: res.reason,
+      });
       continue;
     }
 

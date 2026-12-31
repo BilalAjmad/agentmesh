@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, mkdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { homedir } from "node:os";
+import { escapeRe } from "./report-format.js";
 
 // Per-agent adapter registry. Each adapter declares:
 //  - where its MCP config lives and the JSON shape it expects
@@ -122,4 +123,44 @@ export function serverCommand(serverJsPath, agentName, dbPath) {
   if (dbPath) cmd.push("--db", dbPath);
   if (agentName) cmd.push("--agent", agentName);
   return cmd;
+}
+
+// ---- Codex TOML (minimal managed-block writer; no TOML dependency) ----
+// shortcut: only owns the [mcp_servers.agentmesh] table between markers and
+// never rewrites the rest of config.toml. Upgrade to a real TOML parser/writer
+// if we ever need to modify existing Codex tables.
+
+export const CODEX_START = "# >>> agentmesh managed start >>>";
+export const CODEX_END = "# <<< agentmesh managed end <<<";
+
+export function codexTomlBlock(cmd) {
+  // JSON.stringify gives valid TOML basic strings (backslashes escaped),
+  // which matters for Windows paths like C:\Program Files\nodejs\node.exe.
+  return [
+    CODEX_START,
+    "[mcp_servers.agentmesh]",
+    `command = ${JSON.stringify(cmd[0])}`,
+    `args = ${JSON.stringify(cmd.slice(1))}`,
+    CODEX_END,
+  ].join("\n");
+}
+
+/** Insert/replace the managed agentmesh table in Codex config.toml. */
+export function mergeCodexToml(configPath, cmd) {
+  mkdirSync(dirname(configPath), { recursive: true });
+  let text = existsSync(configPath) ? readFileSync(configPath, "utf8") : "";
+  const block = codexTomlBlock(cmd);
+  const managedRe = new RegExp(`${escapeRe(CODEX_START)}[\\s\\S]*?${escapeRe(CODEX_END)}\\n?`);
+
+  if (managedRe.test(text)) {
+    text = text.replace(managedRe, block + "\n");
+  } else if (/^\[mcp_servers\.agentmesh\]\s*$/m.test(text)) {
+    // User (or another tool) already defined it unmanaged — never duplicate.
+    return { written: false, reason: "unmanaged-entry-exists" };
+  } else {
+    text = text.replace(/\s*$/, "") + (text.trim() ? "\n\n" : "") + block + "\n";
+  }
+
+  writeFileSync(configPath, text);
+  return { written: true };
 }
